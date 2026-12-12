@@ -1,8 +1,7 @@
 # Point Review
 
-Point at an element in your app and say what you’d change, or type a note. Point Review keeps the
-page and selector with each note as you navigate. Copy the feedback as JSON, save it to a file or
-send it to your coding session.
+Point at an element in your app and say or type what you’d change. Each note includes the page and
+selector. Export your notes as JSON or send them to Codex or Claude Code.
 
 <a href="https://github.com/devalparikh/point-review/raw/refs/heads/main/docs/point-review.mp4">
   <picture>
@@ -12,10 +11,6 @@ send it to your coding session.
 </a>
 
 [Watch the demo with sound](https://github.com/devalparikh/point-review/raw/refs/heads/main/docs/point-review.mp4)
-· 26 seconds · 1080p
-
-The demo uses a synthetic voice and simulated speech recognition. In your app, **Speak** uses your
-browser’s on-device recognition.
 
 ## Start a local review
 

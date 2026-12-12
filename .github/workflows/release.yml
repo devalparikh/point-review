@@ -1,0 +1,53 @@
+name: Publish release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://npm.pkg.github.com
+          scope: "@devalparikh"
+      - name: Check the version and download the reviewed release archive
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          test "$GITHUB_REF_NAME" = "v$version"
+          file="devalparikh-point-review-$version.tgz"
+          curl --fail --silent --show-error --location \
+            "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$file" -o "$file"
+          tar -xOf "$file" package/package.json | cmp - package.json
+          echo "ARCHIVE=$file" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Publish the same archive to GitHub Packages
+        run: npm publish "./$ARCHIVE" --access public --registry=https://npm.pkg.github.com
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+      - name: Verify a registry install against the release checksum
+        env:
+          NODE_AUTH_TOKEN: ${{ github.token }}
+        run: |
+          expected="sha512-$(openssl dgst -sha512 -binary "$ARCHIVE" | openssl base64 -A)"
+          cd "$RUNNER_TEMP"
+          mkdir consumer
+          cd consumer
+          echo '{"private":true,"type":"module"}' > package.json
+          npm install --no-audit --no-fund "@devalparikh/point-review@$VERSION" react@19
+          actual=$(node -p 'require("./package-lock.json").packages["node_modules/@devalparikh/point-review"].integrity')
+          test "$actual" = "$expected"
+          node --input-type=module -e '
+            import { PointReview } from "@devalparikh/point-review";
+            import { reviewHandler } from "@devalparikh/point-review/bridge";
+            if (typeof PointReview !== "function" || typeof reviewHandler !== "function") process.exit(1);
+          '

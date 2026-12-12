@@ -1,0 +1,72 @@
+{
+  "name": "@devalparikh/point-review",
+  "version": "0.1.0",
+  "description": "Annotate a local React preview with typed or spoken notes. Export JSON or send a review to a selected coding session.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devalparikh/point-review.git"
+  },
+  "keywords": [
+    "react",
+    "developer-tools",
+    "feedback",
+    "annotations"
+  ],
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "production": "./dist/disabled.js",
+      "default": "./dist/index.js"
+    },
+    "./bridge": {
+      "types": "./bridge.d.mts",
+      "node": "./bridge.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "bridge.mjs",
+    "bridge.d.mts",
+    "codex.mjs",
+    "claude.mjs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "node --import tsx --test test/*.test.mjs",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "test:package": "sh test/package.sh"
+  },
+  "peerDependencies": {
+    "@anthropic-ai/claude-agent-sdk": ">=0.3.341",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@anthropic-ai/claude-agent-sdk": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.4",
+    "@types/node": "20.19.37",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.4",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "14.0.0",
+    "jsdom": "29.1.1",
+    "prettier": "3.9.9",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "tsx": "4.23.13",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.57.1"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public"
+  }
+}

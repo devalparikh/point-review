@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { t3Speech } from "./t3-speech.mjs";
 import { basename } from "node:path";
 import { hostname } from "node:os";
 import { codexProvider } from "./codex.mjs";
@@ -107,11 +108,19 @@ export function createReviewBridge(cwd, providers = [codexProvider(cwd), claudeP
 }
 
 // Mount only on the development server bound to 127.0.0.1. No CORS or arbitrary RPC passthrough.
-export function reviewHandler(port, cwd = process.cwd()) {
+export function reviewHandler(port, cwd = process.cwd(), options = {}) {
   if (process.env.NODE_ENV === "production") throw new Error("Point Review is development only.");
-  const dispatch = createReviewBridge(cwd);
+  const dispatch = createReviewBridge(cwd, options.providers);
+  const transcribe = options.t3Speech === true ? t3Speech() : undefined;
+  let speechInstance;
+  let transcribing = false;
   return async (req, res) => {
     const host = req.headers.host;
+    const audio =
+      req.headers["content-type"] === "audio/pcm" &&
+      !!transcribe &&
+      !!speechInstance &&
+      req.headers["x-point-review-instance"] === speechInstance;
     if (
       req.method !== "POST" ||
       !["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket?.remoteAddress) ||
@@ -121,7 +130,7 @@ export function reviewHandler(port, cwd = process.cwd()) {
       !["localhost:" + port, "127.0.0.1:" + port].includes(host) ||
       req.headers.origin !== "http://" + host ||
       req.headers["sec-fetch-site"] !== "same-origin" ||
-      req.headers["content-type"] !== "application/json" ||
+      (!audio && req.headers["content-type"] !== "application/json") ||
       req.headers["x-point-review"] !== "1"
     ) {
       res.writeHead(403).end();
@@ -134,11 +143,29 @@ export function reviewHandler(port, cwd = process.cwd()) {
       const chunks = [];
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 65536)
+        if (audio && size > 16000 * 2 * 30) return res.writeHead(413).end();
+        if (!audio && size > 65536)
           return res.end(JSON.stringify(failed("Review too large. Send fewer notes.")));
         chunks.push(chunk);
       }
+      if (audio) {
+        if (size < 3200 || size % 2 !== 0) return res.writeHead(400).end();
+        if (transcribing) return res.writeHead(429).end();
+        transcribing = true;
+        try {
+          const text = await transcribe(Buffer.concat(chunks));
+          return res.end(JSON.stringify({ text }));
+        } catch {
+          return res.writeHead(503).end();
+        } finally {
+          transcribing = false;
+        }
+      }
       const result = await dispatch(JSON.parse(Buffer.concat(chunks).toString()));
+      if (transcribe && result.threads) {
+        speechInstance = result.instance;
+        result.t3Speech = true;
+      }
       res.end(JSON.stringify(result));
     } catch {
       res.writeHead(400).end();

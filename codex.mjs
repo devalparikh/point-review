@@ -53,7 +53,7 @@ async function connect(run) {
       };
     });
     await rpc("initialize", {
-      clientInfo: { name: "point_review", title: "Point Review", version: "0.1.0" },
+      clientInfo: { name: "point_review", title: "Point Review", version: "0.2.0" },
       capabilities: { experimentalApi: true, requestAttestation: false },
     });
     socket.send(JSON.stringify({ method: "initialized" }));

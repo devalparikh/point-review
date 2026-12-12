@@ -77,6 +77,12 @@ export function describeTarget(node: Element) {
   if (node.closest(excluded)) return null;
   const element = node.closest(controls) ?? node.closest(readable + "," + named);
   if (!element || element.matches("body, html") || element.closest(excluded)) return null;
+  // A layout wrapper with only an id does not identify a spot inside it.
+  if (
+    element.matches("div,section,main,header,footer,nav,aside,canvas,svg") &&
+    !element.matches("[role],[aria-label],[data-review-id],[data-testid]")
+  )
+    return null;
   const selector = locator(element);
   if (!selector) return null;
   const tag = element.localName;
@@ -99,16 +105,58 @@ export type Mark = NonNullable<ReturnType<typeof describeTarget>> & {
   atMs: number;
 };
 
-// Only auto-send stable IDs and uniquely addressable semantic targets. A positional
-// fallback can distinguish siblings now but cannot survive a list reorder.
-export function confident(target: Mark) {
-  const { locator, label, role } = target;
-  if (/^(#|\[data-)/.test(locator) && !locator.includes(" > ")) return true;
-  return (
-    !locator.includes("nth-of-type") &&
-    ["heading", "link", "button"].includes(role) &&
-    label !== role &&
-    label !== "a" &&
-    !/^h[1-6]$/.test(label)
-  );
+// Keep the v1 envelope. A point is a snapshot in viewport CSS pixels, never a CSS selector.
+export function isPoint(mark: Pick<Mark, "role" | "locator">) {
+  return mark.role === "point" && mark.locator.startsWith("Point (");
+}
+export function describePoint(node: Element, x: number, y: number) {
+  const { innerWidth: w, innerHeight: h, scrollX, scrollY } = window;
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    x < 0 ||
+    y < 0 ||
+    x >= w ||
+    y >= h ||
+    node.closest(excluded + ",iframe,object,embed")
+  )
+    return null;
+  const row = y < h / 3 ? "Top" : y < (2 * h) / 3 ? "Middle" : "Bottom";
+  const col = x < w / 3 ? "left" : x < (2 * w) / 3 ? "center" : "right";
+  return {
+    role: "point",
+    label: row === "Middle" && col === "center" ? "Page center" : row + " " + col,
+    locator: `Point (${Math.round(x)}, ${Math.round(y)}) in ${w} × ${h} viewport, scroll (${Math.round(scrollX)}, ${Math.round(scrollY)}) CSS px`,
+  };
+}
+
+// Keep the exact element while a Live note is pending. Nothing from the DOM is serialized.
+export function anchorFor(mark: Mark, pointed?: Element) {
+  const node = isPoint(mark) ? pointed : document.querySelector(mark.locator);
+  return node ? new WeakRef(node) : undefined;
+}
+
+export function liveTarget(
+  mark: Mark,
+  anchor: WeakRef<Element> | undefined,
+  route: string,
+): Mark | null {
+  // Navigation is part of a review. A different page cannot validate the previous page's DOM.
+  if (route !== mark.route) return mark;
+  const original = anchor?.deref();
+  if (isPoint(mark)) return original?.closest(excluded) ? null : mark;
+  const stable = /^(#|\[data-)/.test(mark.locator) && !mark.locator.includes(" > ");
+  // An explicit unique ID may survive a rerender. A sibling index alone never proves identity.
+  const element = original?.isConnected
+    ? original
+    : stable
+      ? document.querySelector(mark.locator)
+      : null;
+  if (!element) return null;
+  const fresh = describeTarget(element);
+  if (!fresh || fresh.label !== mark.label || fresh.role !== mark.role) return null;
+  if (stable && fresh.locator !== mark.locator) return null;
+  const matches = document.querySelectorAll(fresh.locator);
+  if (matches.length !== 1 || matches[0] !== element) return null;
+  return { ...mark, locator: fresh.locator };
 }

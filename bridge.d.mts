@@ -28,4 +28,5 @@ export function createReviewBridge(
 export function reviewHandler(
   port: number,
   cwd?: string,
+  options?: { providers?: Provider[]; t3Speech?: boolean },
 ): (request: IncomingMessage, response: ServerResponse) => Promise<void | ServerResponse>;

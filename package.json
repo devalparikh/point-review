@@ -1,7 +1,7 @@
 {
   "name": "@devalparikh/point-review",
-  "version": "0.1.0",
-  "description": "Annotate a local React preview with typed or spoken notes. Export JSON or send a review to a selected coding session.",
+  "version": "0.2.0",
+  "description": "Point at an element in your app, say or type what you’d change, and watch your agent update it in real time.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -30,6 +30,8 @@
     "dist",
     "bridge.mjs",
     "bridge.d.mts",
+    "t3-speech.mjs",
+    "transcribe.mjs",
     "codex.mjs",
     "claude.mjs"
   ],

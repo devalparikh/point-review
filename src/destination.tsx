@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Review } from "./index.js";
+import type { Review } from "./delivery.js";
+import { savedPreference } from "./dictation.js";
+import { Tool, Icon } from "./controls.js";
 
 type Thread = {
   id: string;
@@ -18,6 +20,7 @@ function identity({ provider, host, id }: Thread) {
   return JSON.stringify({ provider, host, id });
 }
 export type Listing = {
+  t3Speech?: boolean;
   instance: string;
   project: string;
   projectId: string;
@@ -72,9 +75,10 @@ function Choices({
   choose,
 }: {
   listing: Listing;
-  choose: (destination: Destination) => void;
+  choose: (destination: Destination, live: boolean) => void;
 }) {
   const storageKey = "point-review:" + listing.projectId;
+  const [mic] = useState(savedPreference);
   const [saved] = useState(() => {
     try {
       return window.localStorage.getItem(storageKey);
@@ -85,18 +89,17 @@ function Choices({
   const eligible = listing.threads.filter((thread) => !thread.blocked);
   const previous = eligible.find((thread) => identity(thread) === saved);
   const [candidate, setCandidate] = useState<Thread | undefined>(previous ?? eligible[0]);
-  function confirm() {
+  function confirm(live: boolean) {
     if (!candidate || candidate.blocked) return;
     try {
       window.localStorage.setItem(storageKey, identity(candidate));
     } catch {
       /* Storage is optional in private browsing. */
     }
-    choose({ ...candidate, project: listing.project, instance: listing.instance });
+    choose({ ...candidate, project: listing.project, instance: listing.instance }, live);
   }
   return (
     <>
-      <small>Local · {listing.project}</small>
       {saved && !previous && (
         <small role="status">Last thread unavailable. Choose a destination.</small>
       )}
@@ -115,7 +118,7 @@ function Choices({
           )}
           {listing.threads.map((thread) => (
             <option key={identity(thread)} value={identity(thread)} disabled={!!thread.blocked}>
-              {providerName(thread)} · {thread.id.slice(-8)} · {thread.title}
+              {providerName(thread)} · {thread.title} · {thread.id.slice(-8)}
               {thread.blocked ? " · " + thread.blocked : ""}
             </option>
           ))}
@@ -129,15 +132,38 @@ function Choices({
               : candidate === eligible[0]
                 ? "Suggested"
                 : "Selected"}{" "}
-            · {candidate.host}
+            · {listing.project} · {candidate.host}
           </small>
           {candidate.provider === "claude" && (
             <small>Keep the finished Claude session closed until delivery completes.</small>
           )}
-          <small>Sending may use a remote model and count toward your plan.</small>
-          <button type="button" data-primary="true" onClick={confirm}>
-            Use thread
-          </button>
+          <div className="pr-row pr-options">
+            <button
+              type="button"
+              title={
+                mic === "manual"
+                  ? "Collect typed notes"
+                  : "Start the mic and collect notes for later"
+              }
+              onClick={() => confirm(false)}
+            >
+              <Icon name="list" />
+              Start list
+            </button>
+            <button
+              type="button"
+              className="pr-primary"
+              title={
+                mic === "manual"
+                  ? "Start with the microphone off"
+                  : "Start the mic and send spoken notes automatically"
+              }
+              onClick={() => confirm(true)}
+            >
+              <Icon name="live" />
+              Start live
+            </button>
+          </div>
         </>
       ) : (
         <small role="status">
@@ -163,7 +189,7 @@ export function ThreadPicker({
   choose,
   close,
 }: {
-  choose: (destination: Destination | null) => void;
+  choose: (destination: Destination | null, live?: boolean, speechInstance?: string) => void;
   close: () => void;
 }) {
   const [attempt, setAttempt] = useState(0);
@@ -178,26 +204,28 @@ export function ThreadPicker({
         else setStatus(result.message);
       })
       .catch(() => {
-        if (current) setStatus("Bridge offline. Start the preview with npm run review.");
+        if (current) setStatus("Bridge offline. Start your local review server.");
       });
     return () => {
       current = false;
     };
   }, [attempt]);
+  const speechInstance = listing?.t3Speech ? listing.instance : undefined;
   return (
-    <form onSubmit={(event) => event.preventDefault()}>
-      <div>
-        <strong>Review destination</strong>
-        <button type="button" onClick={close}>
-          Close
-        </button>
+    <form className="pr-panel pr-picker" onSubmit={(event) => event.preventDefault()}>
+      <div className="pr-row">
+        <strong>Choose a thread</strong>
+        <Tool name="close" label="Close" onClick={close} />
       </div>
       {listing ? (
-        <Choices listing={listing} choose={choose} />
+        <Choices
+          listing={listing}
+          choose={(destination, live) => choose(destination, live, speechInstance)}
+        />
       ) : (
         <small role="status">{status}</small>
       )}
-      <div>
+      <div className="pr-row pr-choices">
         <button
           type="button"
           onClick={() => {
@@ -208,7 +236,7 @@ export function ThreadPicker({
         >
           Refresh
         </button>
-        <button type="button" onClick={() => choose(null)}>
+        <button type="button" onClick={() => choose(null, false, speechInstance)}>
           Local draft
         </button>
       </div>

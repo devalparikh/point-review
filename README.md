@@ -1,8 +1,21 @@
 # Point Review
 
-Point at an element in a local React app and leave a typed or spoken note. Each note keeps the page
-path, element label, role and selector alongside your feedback. Collect notes across pages, then
-copy the review as JSON, download it or send it to a coding session you choose.
+Point at an element in your app and say what you’d change, or type a note. Point Review keeps the
+page and selector with each note as you navigate. Copy the feedback as JSON, save it to a file or
+send it to your coding session.
+
+<a href="https://github.com/devalparikh/point-review/raw/refs/heads/main/docs/point-review.mp4">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/point-review-still.webp">
+    <img src="docs/point-review.webp" width="960" alt="A reviewer selects Add, asks to rename it to Add to bag, then requests a delivery date next to Shipping. Both notes appear in the copied JSON with their page and selector.">
+  </picture>
+</a>
+
+[Watch the demo with sound](https://github.com/devalparikh/point-review/raw/refs/heads/main/docs/point-review.mp4)
+· 26 seconds · 1080p
+
+The demo uses a synthetic voice and simulated speech recognition. In your app, **Speak** uses your
+browser’s on-device recognition.
 
 ## Start a local review
 
@@ -40,11 +53,12 @@ export function Layout({ children }: { children: ReactNode }) {
 Open your development server on `localhost` or `127.0.0.1` in a top-level tab. The component
 includes its own styles and needs no server integration for local drafts.
 
-1. Choose **Start review**, then click an element. For example, pick the second **Add** button on a
-   product page. The click selects the button without activating it.
-2. Type “Rename this to Add to bag” or choose **Speak** to dictate a note. **Retarget** moves the
-   note to another element without losing the text. Escape cancels a pick.
-3. Navigate to the cart, choose **Mark**, select the total and add another note.
+1. Choose **Start review**, then click an element. For example, pick the **Add** button on a product
+   page. The click selects the button without activating it.
+2. Choose **Speak** and say “Change this to ‘Add to bag.’” You can also type your note. **Retarget**
+   moves the note to another element without losing the text. Escape cancels a pick.
+3. Open the bag, choose **Mark** and select **Shipping**. Click **Speak** again and say “Show the
+   delivery date here.”
 4. Review the list. Choose **Copy JSON** for the clipboard or **Export JSON** for a file. Enter in a
    note also exports the review. Reloading, unmounting the panel or discarding clears the draft.
 
